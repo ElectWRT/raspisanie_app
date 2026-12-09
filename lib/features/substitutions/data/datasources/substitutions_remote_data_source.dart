@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html;
 
@@ -42,7 +43,8 @@ abstract class SubstitutionsRemoteDataSource {
   Future<Uint8List> download(String url);
 }
 
-class SubstitutionsRemoteDataSourceImpl implements SubstitutionsRemoteDataSource {
+class SubstitutionsRemoteDataSourceImpl
+    implements SubstitutionsRemoteDataSource {
   SubstitutionsRemoteDataSourceImpl(this.dio);
 
   final Dio dio;
@@ -51,11 +53,13 @@ class SubstitutionsRemoteDataSourceImpl implements SubstitutionsRemoteDataSource
   static const _folderApiUrl = 'https://cloud.mail.ru/api/v2/folder';
 
   static const Map<String, dynamic> _headers = {
-    'User-Agent':
-        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
-            '(KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36',
     'Accept': '*/*',
-    'Accept-Language': 'ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7',
+    if (!kIsWeb) ...{
+      'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+              '(KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36',
+      'Accept-Language': 'ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7',
+    },
   };
 
   static const List<String> _monthStems = [
@@ -99,7 +103,14 @@ class SubstitutionsRemoteDataSourceImpl implements SubstitutionsRemoteDataSource
   /// Границы смыслового блока. Выше подниматься нельзя: там уже соседние
   /// пункты списка, и слово «замены» из чужого пункта припишется этой ссылке.
   static const _blockTags = {
-    'li', 'p', 'td', 'th', 'div', 'section', 'article', 'body',
+    'li',
+    'p',
+    'td',
+    'th',
+    'div',
+    'section',
+    'article',
+    'body',
   };
 
   static const _contextMaxLength = 300;
@@ -164,7 +175,8 @@ class SubstitutionsRemoteDataSourceImpl implements SubstitutionsRemoteDataSource
 
   @override
   Future<Uint8List> download(String url) async {
-    final target = url.contains('cloud.mail.ru') ? await _resolveMailRu(url) : url;
+    final target =
+        url.contains('cloud.mail.ru') ? await _resolveMailRu(url) : url;
     try {
       final response = await dio.get<List<int>>(
         target,
@@ -232,7 +244,8 @@ class SubstitutionsRemoteDataSourceImpl implements SubstitutionsRemoteDataSource
         queryParameters: {'weblink': path, 'api': 2},
         options: Options(headers: _headers, responseType: ResponseType.plain),
       );
-      body = jsonDecode(response.data.toString())['body'] as Map<String, dynamic>;
+      body =
+          jsonDecode(response.data.toString())['body'] as Map<String, dynamic>;
     } catch (_) {
       // Не папка (или API отказал) — пробуем скачать как файл.
       return path;
@@ -253,8 +266,7 @@ class SubstitutionsRemoteDataSourceImpl implements SubstitutionsRemoteDataSource
 
     docs.sort((a, b) =>
         ((b['mtime'] as num?) ?? 0).compareTo((a['mtime'] as num?) ?? 0));
-    return (docs.first['weblink'] as String?) ??
-        '$path/${docs.first['name']}';
+    return (docs.first['weblink'] as String?) ?? '$path/${docs.first['name']}';
   }
 
   /// `https://cloud.mail.ru/public/AbCd/EfGh/file.docx` → `AbCd/EfGh/file.docx`
@@ -364,10 +376,8 @@ class SubstitutionsRemoteDataSourceImpl implements SubstitutionsRemoteDataSource
       DateTime(today.year, month, day),
       DateTime(today.year + 1, month, day),
     ];
-    candidates.sort((a, b) => a
-        .difference(today)
-        .abs()
-        .compareTo(b.difference(today).abs()));
+    candidates.sort((a, b) =>
+        a.difference(today).abs().compareTo(b.difference(today).abs()));
     return candidates.first;
   }
 
@@ -376,6 +386,10 @@ class SubstitutionsRemoteDataSourceImpl implements SubstitutionsRemoteDataSource
 
   static String _short(Object error) {
     if (error is DioException) {
+      if (kIsWeb && error.type == DioExceptionType.connectionError) {
+        return 'источник недоступен или запрещает запросы браузера (CORS). '
+            'Можно загрузить .docx с устройства.';
+      }
       return error.response?.statusCode != null
           ? 'HTTP ${error.response!.statusCode}'
           : (error.message ?? error.type.name);

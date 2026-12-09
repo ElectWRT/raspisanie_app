@@ -1,9 +1,6 @@
-import 'dart:io';
-
 import 'package:drift/drift.dart';
-import 'package:drift/native.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
+
+import 'database_connection.dart';
 
 import 'tables.dart';
 
@@ -20,7 +17,7 @@ part 'database.g.dart';
   SubjectProfiles,
 ])
 class AppDatabase extends _$AppDatabase {
-  AppDatabase() : super(_openConnection());
+  AppDatabase() : super(openDatabaseConnection());
 
   /// Конструктор для тестов — база в памяти.
   AppDatabase.forTesting(super.e);
@@ -569,17 +566,4 @@ class AppDatabase extends _$AppDatabase {
       (select(appMeta)..where((t) => t.key.equals(key)))
           .watchSingleOrNull()
           .map((row) => row?.value);
-}
-
-LazyDatabase _openConnection() {
-  return LazyDatabase(() async {
-    final dbFolder = await getApplicationDocumentsDirectory();
-    final file = File(p.join(dbFolder.path, 'raspisanie.sqlite'));
-
-    // Намеренно НЕ createInBackground: на части устройств фоновый изолят
-    // drift не поднимается — база молча не открывается, приложение висит
-    // на экране загрузки без единого исключения. Объёмы здесь крошечные
-    // (сотни строк), так что выигрыш от отдельного изолята не стоит риска.
-    return NativeDatabase(file);
-  });
 }

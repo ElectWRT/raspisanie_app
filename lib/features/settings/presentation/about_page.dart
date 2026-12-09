@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -48,9 +49,13 @@ class AboutPage extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Text(
-              'Расписание занятий с автоматической подстановкой замен. '
-              'Всё работает на устройстве: данные никуда не отправляются, '
-              'сервера у приложения нет.',
+              kIsWeb
+                  ? 'Расписание, задания и посещаемость сохраняются в '
+                      'хранилище браузера на этом устройстве. Для переноса '
+                      'на другое устройство используйте резервную копию JSON.'
+                  : 'Расписание занятий с автоматической подстановкой замен. '
+                      'Всё работает на устройстве: данные никуда не отправляются, '
+                      'сервера у приложения нет.',
               style: theme.textTheme.bodyMedium
                   ?.copyWith(color: scheme.onSurfaceVariant),
             ),
@@ -74,12 +79,13 @@ class AboutPage extends StatelessWidget {
             subtitle: AppInfo.repositoryUrl,
             url: AppInfo.repositoryUrl,
           ),
-          const _LinkTile(
-            icon: Icons.system_update_outlined,
-            title: 'Обновлять через Obtainium',
-            subtitle: 'Новые версии будут ставиться сами, прямо с GitHub',
-            url: AppInfo.obtainiumUrl,
-          ),
+          if (!kIsWeb)
+            const _LinkTile(
+              icon: Icons.system_update_outlined,
+              title: 'Обновлять через Obtainium',
+              subtitle: 'Новые версии будут ставиться сами, прямо с GitHub',
+              url: AppInfo.obtainiumUrl,
+            ),
           const SizedBox(height: 8),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),

@@ -1,12 +1,16 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
+import 'foreground_notification_queue.dart';
 import 'notification_actions.dart';
+
+export 'foreground_notification_queue.dart' show ForegroundNotification;
 
 /// Кнопка прямо в уведомлении — действие без открытия приложения.
 class QuickAction {
@@ -235,8 +239,8 @@ class AttendanceReminder implements PendingReminder {
   }
 }
 
-/// Локальные уведомления о начале пар. Никакого сервера — всё планируется
-/// на устройстве и переживает перезагрузку.
+/// Локальные уведомления. На Android системные напоминания переживают
+/// перезагрузку, а в веб-версии работают до закрытия страницы.
 class NotificationService {
   NotificationService(this._plugin);
 
@@ -267,12 +271,23 @@ class NotificationService {
   final _tapController = StreamController<String>.broadcast();
   Stream<String> get onNotificationTap => _tapController.stream;
 
+  final _foregroundController =
+      StreamController<ForegroundNotification>.broadcast();
+  late final _foregroundQueue = ForegroundNotificationQueue(
+    onDelivery: _foregroundController.add,
+  );
+
+  Stream<ForegroundNotification> get onForegroundNotification =>
+      _foregroundController.stream;
+
   static NotificationService create() =>
       NotificationService(FlutterLocalNotificationsPlugin());
 
   Future<void> init() => _initFuture ??= _doInit();
 
   Future<void> _doInit() async {
+    if (kIsWeb) return;
+
     tz_data.initializeTimeZones();
 
     // Плагин может не ответить (нет сервиса, урезанная прошивка).
@@ -310,6 +325,8 @@ class NotificationService {
   /// Payload уведомления, которым приложение было запущено из полностью
   /// убитого состояния — есть только один раз, сразу после старта.
   Future<String?> consumeLaunchPayload() async {
+    if (kIsWeb) return null;
+
     await init();
     try {
       final details = await _plugin.getNotificationAppLaunchDetails();
@@ -325,7 +342,7 @@ class NotificationService {
   /// Спрашивает разрешение на уведомления (Android 13+).
   /// Возвращает false, если пользователь отказал.
   Future<bool> requestPermission() async {
-    if (!Platform.isAndroid) return true;
+    if (kIsWeb || !Platform.isAndroid) return true;
     final android = _plugin.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
     return await android?.requestNotificationsPermission() ?? false;
@@ -333,7 +350,7 @@ class NotificationService {
 
   /// Разрешение на точное время срабатывания (Android 12+).
   Future<bool> requestExactAlarmPermission() async {
-    if (!Platform.isAndroid) return true;
+    if (kIsWeb || !Platform.isAndroid) return true;
     final android = _plugin.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
     return await android?.requestExactAlarmsPermission() ?? false;
@@ -348,6 +365,24 @@ class NotificationService {
     List<PendingReminder> reminders, {
     bool exact = false,
   }) async {
+    if (kIsWeb) {
+      _foregroundQueue.clear();
+      var scheduled = 0;
+      for (final reminder in reminders) {
+        final queued = _foregroundQueue.schedule(
+          id: scheduled,
+          when: reminder.when,
+          notification: ForegroundNotification(
+            title: reminder.title,
+            body: reminder.body,
+            payload: reminder.payload,
+          ),
+        );
+        if (queued) scheduled++;
+      }
+      return scheduled;
+    }
+
     await init();
     await cancelReminders();
 
@@ -399,10 +434,21 @@ class NotificationService {
     return scheduled;
   }
 
-  Future<void> cancelAll() => _plugin.cancelAll();
+  Future<void> cancelAll() async {
+    if (kIsWeb) {
+      _foregroundQueue.clear();
+      return;
+    }
+    await _plugin.cancelAll();
+  }
 
   /// Снимает только напоминания, не трогая сообщения о новых заменах.
   Future<void> cancelReminders() async {
+    if (kIsWeb) {
+      _foregroundQueue.clear();
+      return;
+    }
+
     for (final request in await _plugin.pendingNotificationRequests()) {
       if (request.id < _alertIdBase) {
         await _plugin.cancel(id: request.id);
@@ -420,6 +466,15 @@ class NotificationService {
     String? payload,
     int slot = 0,
   }) async {
+    if (kIsWeb) {
+      _foregroundController.add(ForegroundNotification(
+        title: title,
+        body: body,
+        payload: payload,
+      ));
+      return;
+    }
+
     await init();
     await _plugin.show(
       id: _alertIdBase + 1 + slot.clamp(0, 999),
@@ -439,6 +494,18 @@ class NotificationService {
     );
   }
 
-  Future<List<PendingNotificationRequest>> pending() =>
-      _plugin.pendingNotificationRequests();
+  Future<List<PendingNotificationRequest>> pending() async {
+    if (kIsWeb) {
+      return [
+        for (final entry in _foregroundQueue.pending.entries)
+          PendingNotificationRequest(
+            entry.key,
+            entry.value.title,
+            entry.value.body,
+            entry.value.payload,
+          ),
+      ];
+    }
+    return _plugin.pendingNotificationRequests();
+  }
 }

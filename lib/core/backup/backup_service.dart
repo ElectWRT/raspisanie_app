@@ -2,10 +2,12 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 import '../app_info.dart';
 import '../database/database.dart';
 import '../settings/app_settings.dart';
+import '../telegram/telegram.dart';
 
 /// Формат файла резервной копии не совпадает с внутренней схемой базы —
 /// это отдельный контракт, который должен пережить смену таблиц.
@@ -77,6 +79,11 @@ class BackupService {
     final fileName = 'raspisanie-backup-'
         '${stamp.year}${_pad(stamp.month)}${_pad(stamp.day)}-'
         '${_pad(stamp.hour)}${_pad(stamp.minute)}.json';
+
+    if (kIsWeb) {
+      downloadInBrowser(bytes, fileName, 'application/json');
+      return fileName;
+    }
 
     return FilePicker.platform.saveFile(
       dialogTitle: 'Сохранить резервную копию',

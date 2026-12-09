@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <base href="$FLUTTER_BASE_HREF">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Расписание пар, замены и домашние задания. Данные хранятся на устройстве.">
+  <title>Расписание</title>
+  <link rel="icon" href="favicon.png" type="image/png">
+  <style>
+    :root {
+      color-scheme: light dark;
+      background: Canvas;
+    }
+
+    body {
+      margin: 0;
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
+
+    #schedule-app {
+      position: fixed;
+      inset:
+        max(env(safe-area-inset-top), var(--telegram-inset-top, 0px))
+        max(env(safe-area-inset-right), var(--telegram-inset-right, 0px))
+        max(env(safe-area-inset-bottom), var(--telegram-inset-bottom, 0px))
+        max(env(safe-area-inset-left), var(--telegram-inset-left, 0px));
+      max-width: 760px;
+      margin-inline: auto;
+    }
+
+    #startup {
+      margin: 0;
+      padding: 1.5rem;
+      font: 1rem system-ui, sans-serif;
+    }
+  </style>
+  <script id="telegram-sdk" src="https://telegram.org/js/telegram-web-app.js" async></script>
+  <script src="telegram_bridge.js" defer></script>
+  <script src="flutter_bootstrap.js" defer></script>
+</head>
+<body>
+  <p id="startup" role="status">Загружаем расписание…</p>
+  <div id="schedule-app"></div>
+  <noscript>Для открытия расписания включите JavaScript.</noscript>
+</body>
+</html>

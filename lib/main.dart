@@ -1,11 +1,13 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:workmanager/workmanager.dart';
 
 import 'app.dart';
 import 'core/background/background_refresh.dart';
 import 'core/settings/app_settings.dart';
+import 'core/telegram/telegram.dart';
 import 'di.dart';
 
 Future<void> main() async {
@@ -22,12 +24,13 @@ Future<void> main() async {
   } catch (error, stack) {
     debugPrint('Ошибка инициализации: $error\n$stack');
     runApp(_StartupFailureApp(message: '$error'));
+    WidgetsBinding.instance.addPostFrameCallback((_) => telegramReady(() {}));
     return;
   }
 
   // Фоновая проверка замен. Как и уведомления, не ждём её на старте:
   // сбой плагина не должен мешать приложению открыться.
-  unawaited(_setUpBackgroundRefresh());
+  if (!kIsWeb) unawaited(_setUpBackgroundRefresh());
 
   runApp(const RaspisanieApp());
 }

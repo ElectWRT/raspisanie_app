@@ -160,9 +160,13 @@ class SubstitutionsRepositoryImpl implements SubstitutionsRepository {
             .map((report) => [report]);
       }
 
-      final links = _forMyBuilding(
-        await remoteDataSource.findLinks(settings.sourcePageUrl),
-      );
+      final pageUrl = settings.sourcePageUrl;
+      if (pageUrl.isEmpty) {
+        return const Left(ParsingFailure(
+          'Укажите источник замен в настройках или импортируйте файл .docx.',
+        ));
+      }
+      final links = _forMyBuilding(await remoteDataSource.findLinks(pageUrl));
       if (links.isEmpty) {
         throw ParsingException('Ссылки на замены не найдены.');
       }

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:drift/drift.dart' show TableUpdate;
 import 'package:dynamic_color/dynamic_color.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -10,6 +11,7 @@ import 'core/notifications/notification_router.dart';
 import 'core/notifications/notification_service.dart';
 import 'core/notifications/reminder_scheduler.dart';
 import 'core/settings/app_settings.dart';
+import 'core/telegram/telegram.dart';
 import 'core/theme/app_theme.dart';
 import 'di.dart';
 import 'features/attendance/domain/repositories/attendance_repository.dart';
@@ -36,7 +38,10 @@ class _RaspisanieAppState extends State<RaspisanieApp>
   ScheduleCubit? _scheduleCubit;
   AttendanceCubit? _attendanceCubit;
   final _navigatorKey = GlobalKey<NavigatorState>();
+  final _messengerKey = GlobalKey<ScaffoldMessengerState>();
+  final _telegramNavigator = _TelegramNavigator();
   StreamSubscription<String>? _tapSubscription;
+  StreamSubscription<ForegroundNotification>? _foregroundSubscription;
 
   @override
   void initState() {
@@ -45,11 +50,16 @@ class _RaspisanieAppState extends State<RaspisanieApp>
 
     final notifications = getIt<NotificationService>();
     _tapSubscription = notifications.onNotificationTap.listen(_handlePayload);
+    if (kIsWeb) {
+      _foregroundSubscription =
+          notifications.onForegroundNotification.listen(_showReminder);
+    }
 
     // Приложение могло быть полностью убито и запущено именно тапом по
     // уведомлению — такой payload стрим тапов не увидит, у него отдельный
     // путь. Проверяем один раз, как только появится Navigator.
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      telegramReady(() => _navigatorKey.currentState?.maybePop());
       final settings = getIt<AppSettings>();
       await settings.recordLaunch();
 
@@ -96,10 +106,28 @@ class _RaspisanieAppState extends State<RaspisanieApp>
     NotificationRouter.handle(context, payload);
   }
 
+  void _showReminder(ForegroundNotification reminder) {
+    final payload = reminder.payload;
+    _messengerKey.currentState?.showSnackBar(SnackBar(
+      content: Text(
+        '${reminder.title}\n${reminder.body}',
+        maxLines: 4,
+        overflow: TextOverflow.ellipsis,
+      ),
+      action: payload == null
+          ? null
+          : SnackBarAction(
+              label: 'Открыть',
+              onPressed: () => _handlePayload(payload),
+            ),
+    ));
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _tapSubscription?.cancel();
+    _foregroundSubscription?.cancel();
     super.dispose();
   }
 
@@ -107,7 +135,7 @@ class _RaspisanieAppState extends State<RaspisanieApp>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Фоновая задача пишет в базу из другого изолята, и потоки drift
     // в UI-изоляте об этом не узнают. Поэтому перечитываем при возврате.
-    if (state == AppLifecycleState.resumed) {
+    if (!kIsWeb && state == AppLifecycleState.resumed) {
       final database = getIt<AppDatabase>();
       database.notifyUpdates({
         TableUpdate.onTable(database.substitutions),
@@ -149,7 +177,10 @@ class _RaspisanieAppState extends State<RaspisanieApp>
               getIt<SubstitutionsRepository>(),
               getIt<ReminderScheduler>(),
             );
-            if (settings.autoRefreshOnLaunch) cubit.refresh();
+            if (settings.autoRefreshOnLaunch &&
+                settings.hasSubstitutionSource) {
+              cubit.refresh();
+            }
             return cubit;
           },
         ),
@@ -175,6 +206,8 @@ class _RaspisanieAppState extends State<RaspisanieApp>
 
             return MaterialApp(
               navigatorKey: _navigatorKey,
+              scaffoldMessengerKey: _messengerKey,
+              navigatorObservers: [if (kIsWeb) _telegramNavigator],
               title: 'Расписание',
               debugShowCheckedModeBanner: false,
               themeMode: settings.themeMode,
@@ -210,5 +243,12 @@ class _RaspisanieAppState extends State<RaspisanieApp>
         ),
       ),
     );
+  }
+}
+
+class _TelegramNavigator extends NavigatorObserver {
+  @override
+  void didChangeTop(Route<dynamic> topRoute, Route<dynamic>? previousTopRoute) {
+    setTelegramBackVisible(!topRoute.isFirst);
   }
 }

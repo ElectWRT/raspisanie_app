@@ -1,8 +1,36 @@
+import 'dart:async';
+
 import 'package:drift/native.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:raspisanie_app/core/database/database.dart';
+import 'package:raspisanie_app/core/notifications/notification_service.dart';
+import 'package:raspisanie_app/core/notifications/reminder_scheduler.dart';
+import 'package:raspisanie_app/core/settings/app_settings.dart';
+import 'package:raspisanie_app/features/attendance/data/repositories/attendance_repository_impl.dart';
+import 'package:raspisanie_app/features/homework/data/repositories/homework_repository_impl.dart';
 import 'package:raspisanie_app/features/schedule/data/datasources/markdown_schedule_parser.dart';
 import 'package:raspisanie_app/features/schedule/data/repositories/schedule_repository_impl.dart';
+import 'package:raspisanie_app/features/schedule/domain/entities/bell_schedule.dart';
+import 'package:raspisanie_app/features/schedule/presentation/bloc/schedule_cubit.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class _DelayedBellRepository extends ScheduleRepositoryImpl {
+  _DelayedBellRepository(AppDatabase database)
+      : super(database: database, parser: const MarkdownScheduleParser());
+
+  final bells = Completer<List<BellSchedule>>();
+
+  @override
+  Future<List<BellSchedule>> getBellSchedules() => bells.future;
+}
+
+class _Notifications extends NotificationService {
+  _Notifications() : super(FlutterLocalNotificationsPlugin());
+
+  @override
+  Future<void> cancelAll() async {}
+}
 
 /// Проверяет ровно тот путь, который выполняется при запуске приложения.
 /// Если поток групп не отдаёт первое значение на пустой базе — на телефоне
@@ -20,6 +48,32 @@ void main() {
   });
 
   tearDown(() => database.close());
+
+  test('чтение звонков не скрывает экран импорта после загрузки групп', () async {
+    SharedPreferences.setMockInitialValues({});
+    final settings = await AppSettings.load();
+    final delayedRepository = _DelayedBellRepository(database);
+    final cubit = ScheduleCubit(
+      repository: delayedRepository,
+      settings: settings,
+      reminders: ReminderScheduler(
+        repository: delayedRepository,
+        homework: HomeworkRepositoryImpl(database),
+        attendance: AttendanceRepositoryImpl(database),
+        settings: settings,
+        notifications: _Notifications(),
+      ),
+    );
+    addTearDown(cubit.close);
+
+    final initialized = cubit.init();
+    await cubit.stream.firstWhere((state) => state.needsImport);
+    delayedRepository.bells.complete(const []);
+    await initialized;
+
+    expect(cubit.state.needsImport, isTrue);
+    expect(cubit.state.isLoading, isFalse);
+  });
 
   test('на пустой базе поток групп сразу отдаёт пустой список', () async {
     final groups = await repository.watchGroups().first.timeout(

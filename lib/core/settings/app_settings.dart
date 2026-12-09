@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -93,8 +94,7 @@ class AppSettings extends ChangeNotifier {
   int get homeworkReminderHour => _prefs.getInt(_kHomeworkHour) ?? 19;
 
   /// Подсвечивать пару, которая идёт прямо сейчас.
-  bool get highlightCurrentLesson =>
-      _prefs.getBool(_kHighlightCurrent) ?? true;
+  bool get highlightCurrentLesson => _prefs.getBool(_kHighlightCurrent) ?? true;
 
   /// Напоминать о начале пары.
   bool get notificationsEnabled => _prefs.getBool(_kNotifications) ?? false;
@@ -114,8 +114,13 @@ class AppSettings extends ChangeNotifier {
   /// а для замен разумный шаг — часы.
   int get backgroundRefreshHours => _prefs.getInt(_kBackgroundHours) ?? 3;
 
+  static const _platformDefaultSource = kIsWeb ? '' : defaultSourcePageUrl;
+
   String get sourcePageUrl =>
-      _prefs.getString(_kSourcePageUrl) ?? defaultSourcePageUrl;
+      _prefs.getString(_kSourcePageUrl) ?? _platformDefaultSource;
+
+  bool get hasSubstitutionSource =>
+      manualLink != null || sourcePageUrl.isNotEmpty;
 
   /// Корпус, чьи замены нужны. null — брать любые: на сайте заведения
   /// замены выкладывают отдельным файлом на каждый корпус.
@@ -158,8 +163,7 @@ class AppSettings extends ChangeNotifier {
 
   /// Засчитывает запуск. Без notifyListeners: интерфейсу перестраиваться
   /// из-за счётчика незачем.
-  Future<void> recordLaunch() =>
-      _prefs.setInt(_kLaunchCount, launchCount + 1);
+  Future<void> recordLaunch() => _prefs.setInt(_kLaunchCount, launchCount + 1);
 
   Future<void> setThanksShownAt(DateTime value) =>
       _prefs.setString(_kThanksShownAt, value.toIso8601String());
@@ -226,7 +230,7 @@ class AppSettings extends ChangeNotifier {
     final trimmed = value.trim();
     await _prefs.setString(
       _kSourcePageUrl,
-      trimmed.isEmpty ? defaultSourcePageUrl : trimmed,
+      trimmed.isEmpty ? _platformDefaultSource : trimmed,
     );
     notifyListeners();
   }
@@ -419,8 +423,7 @@ class AppSettings extends ChangeNotifier {
       await setShowWeekends(asBool('showWeekends') ?? true);
     }
     if (data.containsKey('highlightCurrentLesson')) {
-      await setHighlightCurrentLesson(
-          asBool('highlightCurrentLesson') ?? true);
+      await setHighlightCurrentLesson(asBool('highlightCurrentLesson') ?? true);
     }
     if (data.containsKey('notificationsEnabled')) {
       await setNotificationsEnabled(asBool('notificationsEnabled') ?? false);

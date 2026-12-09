@@ -1,4 +1,5 @@
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -85,9 +86,11 @@ class _BackupPageState extends State<BackupPage> {
       final path = await _backup.exportToFile();
       if (!mounted) return;
       messenger.showSnackBar(SnackBar(
-        content: Text(
-          path == null ? 'Сохранение отменено' : 'Копия сохранена',
-        ),
+        content: Text(path == null
+            ? 'Сохранение отменено'
+            : kIsWeb
+                ? 'Копия отправлена в загрузки'
+                : 'Копия сохранена'),
       ));
     } catch (e) {
       if (!mounted) return;

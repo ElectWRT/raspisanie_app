@@ -1,9 +1,8 @@
-import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../core/app_info.dart';
@@ -39,16 +38,14 @@ Future<void> shareDayAsImage({
     throw const ShareDayException('Не удалось сохранить картинку.');
   }
 
-  final directory = await getTemporaryDirectory();
-  final file = File(
-    '${directory.path}/raspisanie-${DateTime.now().millisecondsSinceEpoch}.png',
-  );
-  await file.writeAsBytes(data.buffer.asUint8List(), flush: true);
+  final fileName = 'raspisanie-${DateTime.now().millisecondsSinceEpoch}.png';
+  final bytes = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
 
   await SharePlus.instance.share(
     ShareParams(
-      files: [XFile(file.path, mimeType: 'image/png')],
-      text: '$caption\n${AppInfo.latestReleaseUrl}',
+      files: [XFile.fromData(bytes, mimeType: 'image/png')],
+      fileNameOverrides: [fileName],
+      text: kIsWeb ? caption : '$caption\n${AppInfo.latestReleaseUrl}',
       subject: caption,
     ),
   );

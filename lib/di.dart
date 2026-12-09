@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 
 import 'core/database/database.dart';
@@ -24,10 +25,13 @@ final getIt = GetIt.instance;
 
 Future<void> setupDependencies() async {
   final settings = await AppSettings.load();
+  final database = AppDatabase();
+  // Surface unavailable browser storage before showing an empty schedule.
+  if (kIsWeb) await database.customSelect('SELECT 1').get();
 
   getIt
     ..registerSingleton<AppSettings>(settings)
-    ..registerSingleton<AppDatabase>(AppDatabase())
+    ..registerSingleton<AppDatabase>(database)
     ..registerLazySingleton<Dio>(
       () => Dio(BaseOptions(
         connectTimeout: const Duration(seconds: 15),

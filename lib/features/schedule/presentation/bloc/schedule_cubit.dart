@@ -129,7 +129,9 @@ class ScheduleCubit extends Cubit<ScheduleState> {
     }, onError: _onStreamError);
 
     try {
-      emit(state.copyWith(bellSchedules: await repository.getBellSchedules()));
+      final bellSchedules = await repository.getBellSchedules();
+      if (isClosed) return;
+      emit(state.copyWith(bellSchedules: bellSchedules));
     } catch (e) {
       _onStreamError(e);
     }
@@ -175,8 +177,10 @@ class ScheduleCubit extends Cubit<ScheduleState> {
 
   /// Вызывается после импорта расписания и после смены настроек.
   Future<void> reload() async {
+    final bellSchedules = await repository.getBellSchedules();
+    if (isClosed) return;
     emit(state.copyWith(
-      bellSchedules: await repository.getBellSchedules(),
+      bellSchedules: bellSchedules,
       clearDay: true,
     ));
     _resubscribe();
