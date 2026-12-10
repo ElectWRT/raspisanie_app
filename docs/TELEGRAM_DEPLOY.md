@@ -26,7 +26,7 @@ flutter --version
 flutter precache --web
 ```
 
-Из корня репозитория в ветке `feature/telegram-mini-app` запустите сборку.
+Клонируйте ветку и запустите сборку.
 
 ```bash
 git clone --branch feature/telegram-mini-app https://github.com/ElectWRT/raspisanie_app.git raspisanie-telegram
@@ -35,15 +35,6 @@ bash tool/build_telegram_web.sh
 ```
 
 Скрипт создаёт каталог `build/web` с файлами Flutter, SQLite `sqlite3.wasm` и обработчиком базы `drift_worker.js`. Для запуска нужна вся папка. Если приложение сообщает, что не может открыть базу, проверьте доступность этих двух файлов и тип ответа `application/wasm` для SQLite во вкладке Network браузера.
-
-Подставьте имя пользователя и адрес сервера и скопируйте сборку в выделенный каталог.
-
-```bash
-ssh DEPLOY_USER@SERVER 'install -d -m 0700 "$HOME/raspisanie-web-upload"'
-rsync -av --delete build/web/ DEPLOY_USER@SERVER:raspisanie-web-upload/
-```
-
-`--delete` удаляет файлы прошлой сборки из `raspisanie-web-upload`. Указывайте выделенный каталог.
 
 ## 2. Установить Caddy на сервер
 
@@ -74,6 +65,17 @@ sudo ufw status
 Выполняйте `sudo ufw enable` только если решили включить UFW и проверили правила SSH. Если SSH работает на нестандартном порту, разрешите именно его до включения firewall. Документация Ubuntu: <https://ubuntu.com/server/docs/how-to/security/firewalls/>.
 
 ## 3. Разместить файлы и настроить сайт
+
+На машине сборки подставьте имя пользователя и адрес сервера. Выполните команды из каталога проекта.
+
+```bash
+ssh DEPLOY_USER@SERVER 'install -d -m 0700 "$HOME/raspisanie-web-upload"'
+rsync -av --delete build/web/ DEPLOY_USER@SERVER:raspisanie-web-upload/
+```
+
+`--delete` удаляет файлы прошлой сборки из `raspisanie-web-upload`. Указывайте выделенный каталог.
+
+Дальнейшие команды выполните на сервере под тем же пользователем.
 
 Caddy должен читать каталог сайта. Размещайте его под `/srv` или `/var/www`, а не в домашнем каталоге пользователя: у системной службы часто нет права прохода через `/home`.
 

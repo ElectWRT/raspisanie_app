@@ -11,6 +11,7 @@ sqlite3_sha256="922a76b182b6af69b030c8e2fdd3283ecc8e827248b20e4b1f3f3db170b52117
 
 locked_version() {
   awk -v package="$1" '
+    { sub(/\r$/, "") }
     $0 == "  " package ":" { in_package = 1; next }
     in_package && /^  [^ ]/ { exit }
     in_package && $1 == "version:" {
