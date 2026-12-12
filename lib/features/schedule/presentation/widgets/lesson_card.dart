@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../../../../core/database/database.dart';
@@ -13,6 +15,7 @@ class LessonCard extends StatelessWidget {
     this.bell,
     this.compact = false,
     this.isNow = false,
+    this.countdown,
     this.isPast = false,
     this.homeworkCount = 0,
     this.entranceIndex,
@@ -43,6 +46,7 @@ class LessonCard extends StatelessWidget {
 
   /// Пара идёт прямо сейчас.
   final bool isNow;
+  final ({int minutes, double? progress})? countdown;
 
   /// Пара уже закончилась — гасим её, чтобы взгляд цеплялся за актуальное.
   final bool isPast;
@@ -66,66 +70,79 @@ class LessonCard extends StatelessWidget {
             ? scheme.tertiary
             : scheme.primary;
 
-    final padding = compact ? 11.0 : 14.0;
-
-    // AnimatedContainer, а не Card: когда пара становится текущей
-    // (тикает таймер каждые 30 секунд), подсветка должна проступать плавно,
-    // а не переключаться скачком.
+    final timer = countdown;
+    final featured = timer != null;
+    final padding = featured ? 19.0 : (compact ? 9.0 : 13.0);
+    final tint = featured || isNow
+        ? scheme.primaryContainer
+        : slot.isSubstitution
+            ? Color.alphaBlend(accent.withValues(alpha: .09), scheme.surface)
+            : Color.alphaBlend(
+                scheme.primary.withValues(alpha: .065), scheme.surface);
     final card = AnimatedContainer(
       duration:
           reduceMotion ? Duration.zero : const Duration(milliseconds: 300),
       curve: Curves.easeOut,
       decoration: BoxDecoration(
-        color: isNow
-            ? scheme.primaryContainer.withValues(alpha: 0.55)
-            : slot.isSubstitution
-                ? accent.withValues(alpha: 0.06)
-                : scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(compact ? 16 : 24),
-        border: Border.all(
-          color: isNow
-              ? scheme.primary
-              : slot.isSubstitution
-                  ? accent.withValues(alpha: 0.4)
-                  : scheme.outlineVariant,
-          width: isNow ? 1.6 : 1,
-        ),
+        color: tint,
+        borderRadius: featured
+            ? const BorderRadius.only(
+                topLeft: Radius.circular(36),
+                topRight: Radius.circular(18),
+                bottomLeft: Radius.circular(18),
+                bottomRight: Radius.circular(36))
+            : BorderRadius.circular(compact ? 14 : 22),
       ),
-      child: Padding(
-        padding: EdgeInsets.all(padding),
-        child: Row(
+      padding: EdgeInsets.all(padding),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _PairNumber(
-              number: slot.pairNumber,
-              bell: bell,
-              accent: accent,
-              compact: compact,
-            ),
-            SizedBox(width: compact ? 11 : 14),
+            if (!featured) ...[
+              _PairNumber(
+                  number: slot.pairNumber,
+                  bell: bell,
+                  accent: accent,
+                  compact: compact),
+              SizedBox(width: compact ? 9 : 12),
+            ],
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (slot.isSubstitution || isNow || isMajorSubject)
+                  if (featured ||
+                      slot.isSubstitution ||
+                      isNow ||
+                      isMajorSubject ||
+                      slot.subgroup != null)
                     _Badges(
                       slot: slot,
                       accent: accent,
                       isNow: isNow,
+                      isNext: featured && !isNow,
                       isMajor: isMajorSubject,
                     ),
                   Text(
                     slot.isCancelled ? 'Пара снята' : slot.subject,
-                    style: (compact
-                            ? theme.textTheme.titleSmall
-                            : theme.textTheme.titleMedium)
+                    style: (featured
+                            ? theme.textTheme.headlineSmall
+                            : compact
+                                ? theme.textTheme.titleSmall
+                                : theme.textTheme.titleMedium)
                         ?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      decoration:
-                          slot.isCancelled ? TextDecoration.lineThrough : null,
+                      fontWeight: featured ? FontWeight.w900 : FontWeight.w700,
+                      height: 1.15,
+                      letterSpacing: featured ? -.6 : 0,
                       color: slot.isCancelled ? scheme.error : null,
                     ),
                   ),
+                  if (featured && bell != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 5),
+                      child: Text(
+                          '${slot.pairNumber} пара · ${bell!.start} – ${bell!.end}',
+                          style: theme.textTheme.titleSmall),
+                    ),
                   if (!compact &&
                       slot.isSubstitution &&
                       slot.originalSubject != null &&
@@ -148,7 +165,7 @@ class LessonCard extends StatelessWidget {
                       compact: compact,
                     ),
                   ],
-                  if (homeworkCount > 0)
+                  if (!slot.isCancelled && homeworkCount > 0)
                     Padding(
                       padding: const EdgeInsets.only(top: 6),
                       child: Row(
@@ -156,13 +173,14 @@ class LessonCard extends StatelessWidget {
                           Icon(Icons.assignment_outlined,
                               size: 14, color: scheme.secondary),
                           const SizedBox(width: 4),
-                          Text(
+                          Flexible(
+                              child: Text(
                             homeworkCount == 1
                                 ? 'есть домашка'
                                 : 'домашки: $homeworkCount',
                             style: theme.textTheme.labelSmall
                                 ?.copyWith(color: scheme.secondary),
-                          ),
+                          )),
                         ],
                       ),
                     ),
@@ -220,17 +238,33 @@ class LessonCard extends StatelessWidget {
                 ],
               ),
             ),
-            if (onAttendanceTap != null && !slot.isCancelled)
-              Padding(
-                padding: const EdgeInsets.only(left: 6),
-                child: _AttendanceDot(
-                  status: attendance,
-                  onTap: onAttendanceTap!,
-                ),
+            if (featured || onAttendanceTap != null && !slot.isCancelled)
+              Column(
+                children: [
+                  if (featured &&
+                      MediaQuery.sizeOf(context).width >= 350 &&
+                      MediaQuery.textScalerOf(context).scale(16) < 22)
+                    const _PaperPlane(),
+                  if (onAttendanceTap != null && !slot.isCancelled)
+                    _AttendanceDot(status: attendance, onTap: onAttendanceTap!),
+                ],
               ),
           ],
         ),
-      ),
+        if (timer != null) ...[
+          const SizedBox(height: 12),
+          Text('${isNow ? 'До звонка' : 'До начала'} ${timer.minutes} мин',
+              style: theme.textTheme.labelLarge
+                  ?.copyWith(fontWeight: FontWeight.w700)),
+          if (timer.progress != null) ...[
+            const SizedBox(height: 6),
+            CustomPaint(
+              size: const Size.fromHeight(14),
+              painter: _WaveProgress(timer.progress!, scheme.primary),
+            ),
+          ],
+        ],
+      ]),
     );
 
     // Прошедшая пара гаснет плавно, а не скачком — та же причина, что и
@@ -239,7 +273,7 @@ class LessonCard extends StatelessWidget {
       duration:
           reduceMotion ? Duration.zero : const Duration(milliseconds: 400),
       curve: Curves.easeOut,
-      opacity: isPast ? 0.45 : 1,
+      opacity: isPast ? 0.68 : 1,
       child: card,
     );
 
@@ -294,7 +328,7 @@ class _AttendanceDot extends StatelessWidget {
         onTap: onTap,
         radius: 22,
         child: Padding(
-          padding: const EdgeInsets.all(4),
+          padding: const EdgeInsets.all(11),
           child: Icon(icon, size: 22, color: color),
         ),
       ),
@@ -307,12 +341,14 @@ class _Badges extends StatelessWidget {
     required this.slot,
     required this.accent,
     required this.isNow,
+    required this.isNext,
     this.isMajor = false,
   });
 
   final ScheduleSlot slot;
   final Color accent;
   final bool isNow;
+  final bool isNext;
   final bool isMajor;
 
   @override
@@ -321,14 +357,16 @@ class _Badges extends StatelessWidget {
     final scheme = theme.colorScheme;
 
     final badges = <(String, Color)>[
-      if (isNow) ('СЕЙЧАС', scheme.primary),
-      if (slot.isSubstitution)
-        (slot.isCancelled ? 'ПАРА СНЯТА' : 'ЗАМЕНА', accent),
+      if (isNow) ('Сейчас', scheme.onPrimaryContainer),
+      if (isNext) ('Далее', scheme.onPrimaryContainer),
+      if (slot.isSubstitution && !slot.isCancelled && !slot.isExtra)
+        ('Замена', accent),
       if (slot.isExtra) ('ДОБАВЛЕНА', accent),
       if (isMajor && !slot.isCancelled) ('ПРОФИЛЬНЫЙ', scheme.secondary),
       if (slot.subgroup != null) ('${slot.subgroup} подгруппа', accent),
     ];
 
+    if (badges.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Wrap(
@@ -339,13 +377,15 @@ class _Badges extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
               decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.15),
+                color: label == 'Замена'
+                    ? scheme.tertiaryContainer
+                    : color.withValues(alpha: 0.09),
                 borderRadius: BorderRadius.circular(6),
               ),
               child: Text(
                 label,
                 style: theme.textTheme.labelSmall?.copyWith(
-                  color: color,
+                  color: label == 'Замена' ? scheme.onTertiaryContainer : color,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 0.4,
                 ),
@@ -373,43 +413,27 @@ class _PairNumber extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final size = compact ? 28.0 : 32.0;
-
     return SizedBox(
-      width: compact ? 46 : 52,
+      width: compact ? 48 : 59,
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: size,
-            height: size,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: accent.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Text(
-              '$number',
-              style: theme.textTheme.titleSmall?.copyWith(
-                color: accent,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
           if (bell != null) ...[
-            SizedBox(height: compact ? 4 : 6),
-            Text(
-              bell!.start,
-              style: (compact
-                      ? theme.textTheme.labelSmall
-                      : theme.textTheme.labelLarge)
-                  ?.copyWith(fontWeight: FontWeight.w700),
-            ),
-            Text(
-              bell!.end,
-              style: theme.textTheme.labelSmall
-                  ?.copyWith(color: theme.colorScheme.outline),
-            ),
+            FittedBox(
+                child: Text(bell!.start,
+                    style: (compact
+                            ? theme.textTheme.titleSmall
+                            : theme.textTheme.titleMedium)
+                        ?.copyWith(fontWeight: FontWeight.w900))),
+            FittedBox(
+                child: Text(bell!.end,
+                    style: theme.textTheme.labelMedium
+                        ?.copyWith(color: theme.colorScheme.onSurfaceVariant))),
           ],
+          const SizedBox(height: 3),
+          FittedBox(
+              child: Text('$number пара',
+                  style: theme.textTheme.labelSmall?.copyWith(color: accent))),
         ],
       ),
     );
@@ -417,11 +441,8 @@ class _PairNumber extends StatelessWidget {
 }
 
 class _MetaRow extends StatelessWidget {
-  const _MetaRow({
-    required this.teacher,
-    required this.room,
-    required this.compact,
-  });
+  const _MetaRow(
+      {required this.teacher, required this.room, required this.compact});
 
   final String teacher;
   final String room;
@@ -430,39 +451,118 @@ class _MetaRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final muted = theme.colorScheme.onSurfaceVariant;
-    final iconSize = compact ? 14.0 : 16.0;
     final style =
         compact ? theme.textTheme.bodySmall : theme.textTheme.bodyMedium;
-
-    if (teacher.isEmpty && room.isEmpty) return const SizedBox.shrink();
-
-    return Row(
+    return Wrap(
+      spacing: 10,
+      runSpacing: 3,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        if (teacher.isNotEmpty) ...[
-          Icon(Icons.person_outline, size: iconSize, color: muted),
-          const SizedBox(width: 4),
-          Expanded(
-            child: Text(
-              teacher,
-              style: style?.copyWith(color: muted),
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ] else
-          const Spacer(),
-        if (room.isNotEmpty) ...[
-          const SizedBox(width: 8),
-          Icon(Icons.meeting_room_outlined, size: iconSize, color: muted),
-          const SizedBox(width: 4),
-          Flexible(
-            child: Text(
-              room,
-              style: style?.copyWith(fontWeight: FontWeight.w700),
-            ),
-          ),
-        ],
+        if (room.isNotEmpty)
+          Text.rich(
+              TextSpan(children: [
+                const WidgetSpan(
+                    alignment: PlaceholderAlignment.middle,
+                    child: Icon(Icons.location_on_outlined, size: 17)),
+                TextSpan(text: ' $room'),
+              ]),
+              style: style?.copyWith(fontWeight: FontWeight.w800)),
+        if (teacher.isNotEmpty)
+          Text(teacher,
+              style:
+                  style?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
       ],
     );
   }
+}
+
+class _PaperPlane extends StatelessWidget {
+  const _PaperPlane();
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      size: const Size(64, 64),
+      painter: _PlanePainter(Theme.of(context).colorScheme.primary),
+    );
+  }
+}
+
+class _PlanePainter extends CustomPainter {
+  const _PlanePainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paper = Paint()..color = color;
+    canvas.drawPath(
+        Path()
+          ..moveTo(2, 20)
+          ..lineTo(63, 1)
+          ..lineTo(45, 50)
+          ..lineTo(28, 35)
+          ..lineTo(18, 44)
+          ..lineTo(18, 29)
+          ..close(),
+        paper);
+    paper.color = Colors.white.withValues(alpha: .42);
+    canvas.drawPath(
+        Path()
+          ..moveTo(2, 20)
+          ..lineTo(63, 1)
+          ..lineTo(18, 29)
+          ..close(),
+        paper);
+    paper.color = Colors.black.withValues(alpha: .32);
+    canvas.drawPath(
+        Path()
+          ..moveTo(18, 29)
+          ..lineTo(63, 1)
+          ..lineTo(24, 32)
+          ..lineTo(18, 44)
+          ..close(),
+        paper);
+    final trail = Path()
+      ..moveTo(13, 47)
+      ..cubicTo(2, 50, 20, 66, 23, 55)
+      ..cubicTo(26, 47, 9, 54, 2, 63);
+    paper
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.7
+      ..strokeCap = StrokeCap.round;
+    final metric = trail.computeMetrics().first;
+    for (double i = 0; i < metric.length; i += 6) {
+      canvas.drawPath(metric.extractPath(i, i + 2.5), paper);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PlanePainter oldDelegate) => oldDelegate.color != color;
+}
+
+class _WaveProgress extends CustomPainter {
+  const _WaveProgress(this.progress, this.color);
+  final double progress;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final wave = Path()..moveTo(3, size.height / 2);
+    for (double x = 4; x <= size.width - 3; x++) {
+      wave.lineTo(x, size.height / 2 + 3 * math.sin((x - 3) * math.pi / 30));
+    }
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 5
+      ..strokeCap = StrokeCap.round
+      ..color = color.withValues(alpha: .18);
+    canvas.drawPath(wave, paint);
+    canvas.clipRect(Rect.fromLTWH(0, 0, size.width * progress, size.height));
+    canvas.drawPath(wave, paint..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_WaveProgress oldDelegate) =>
+      oldDelegate.progress != progress || oldDelegate.color != color;
 }

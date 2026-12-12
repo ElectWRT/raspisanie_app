@@ -5,6 +5,17 @@ void main() {
   const bell = BellTime(pairNumber: 1, start: '08:30', end: '10:00');
   final day = DateTime(2026, 9, 1);
 
+  test('отсчёт до начала и конца округляется вверх, после звонка исчезает', () {
+    expect(bell.countdown(DateTime(2026, 9, 1, 8, 29, 59), day),
+        (minutes: 1, progress: null));
+    expect(bell.countdown(DateTime(2026, 9, 1, 9, 15), day),
+        (minutes: 45, progress: 0.5));
+    expect(bell.countdown(DateTime(2026, 9, 1, 10), day), isNull);
+    expect(bell.countdown(DateTime(2026, 8, 31, 9), day), isNull);
+    const invalid = BellTime(pairNumber: 1, start: '08:60', end: '10:00');
+    expect(invalid.countdown(DateTime(2026, 9, 1, 9), day), isNull);
+  });
+
   group('BellTime.isNow', () {
     test('во время пары — true', () {
       expect(bell.isNow(DateTime(2026, 9, 1, 9, 15), day), isTrue);

@@ -20,6 +20,8 @@ import 'package:raspisanie_app/features/schedule/domain/entities/bell_schedule.d
 import 'package:raspisanie_app/features/schedule/domain/entities/schedule_slot.dart';
 import 'package:raspisanie_app/features/schedule/presentation/bloc/schedule_cubit.dart';
 import 'package:raspisanie_app/features/schedule/presentation/pages/home_page.dart';
+import 'package:raspisanie_app/features/schedule/presentation/widgets/day_switcher.dart';
+import 'package:raspisanie_app/features/schedule/presentation/widgets/lesson_card.dart';
 import 'package:raspisanie_app/features/seasons/domain/season.dart';
 import 'package:raspisanie_app/features/substitutions/data/datasources/docx_parser.dart';
 import 'package:raspisanie_app/features/substitutions/data/datasources/substitutions_remote_data_source.dart';
@@ -35,6 +37,58 @@ class _Notifications extends NotificationService {
 }
 
 void main() {
+  testWidgets('на узком экране доступны отсчёт, подгруппа и отметка посещения',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 640);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    var marked = false;
+    DateTime? selected;
+    await tester.pumpWidget(MaterialApp(
+      theme: ThemeData.dark(),
+      home: MediaQuery(
+        data: const MediaQueryData(
+          size: Size(320, 640),
+          textScaler: TextScaler.linear(1.8),
+          disableAnimations: true,
+        ),
+        child: Scaffold(
+          body: ListView(children: [
+            DaySwitcher(
+              date: DateTime(2026, 11, 23),
+              onSelect: (date) => selected = date,
+              substitutionDays: const {1},
+            ),
+            LessonCard(
+              slot: const ScheduleSlot(
+                pairNumber: 2,
+                subject: 'Базы данных',
+                subgroup: '1',
+                teacher: 'Волкова Е. И.',
+                room: '318',
+                isSubstitution: true,
+                originalSubject: 'Компьютерные сети',
+              ),
+              bell: const BellTime(pairNumber: 2, start: '10:10', end: '11:40'),
+              countdown: (minutes: 45, progress: .5),
+              isNow: true,
+              homeworkCount: 1,
+              onAttendanceTap: () => marked = true,
+            ),
+          ]),
+        ),
+      ),
+    ));
+    expect(find.text('До звонка 45 мин'), findsOneWidget);
+    expect(find.text('1 подгруппа'), findsOneWidget);
+    await tester.tap(find.text('29'));
+    expect(selected, DateTime(2026, 11, 29));
+    await tester.tap(find.byIcon(Icons.radio_button_unchecked));
+    expect(marked, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('неделя учитывает снятую пару и открывает выбранный день',
       (tester) async {
     tester.view.devicePixelRatio = 1;
@@ -44,7 +98,8 @@ void main() {
     final monday = DateTime(2026, 11, 23);
     final tuesday = DateTime(2026, 11, 24);
     final database = AppDatabase.forTesting(
-      DatabaseConnection(NativeDatabase.memory(), closeStreamsSynchronously: true),
+      DatabaseConnection(NativeDatabase.memory(),
+          closeStreamsSynchronously: true),
     );
     SharedPreferences.setMockInitialValues({});
     final settings = await AppSettings.load();
@@ -137,7 +192,14 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Неделя'));
+    expect(find.text('Задания'), findsOneWidget);
+    await tester.tap(find.text('Профиль'));
+    await tester.pumpAndSettle();
+    expect(find.text('Посещаемость'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(schedule.state.date, monday);
+    await tester.tap(find.byTooltip('Неделя'));
     await tester.pumpAndSettle();
 
     final mondayTile = find.widgetWithText(ListTile, 'Понедельник, 23 ноября');

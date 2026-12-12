@@ -25,7 +25,7 @@ class HomeworkPage extends StatelessWidget {
 
         return Scaffold(
           appBar: AppBar(
-            title: const Text('Домашние задания'),
+            title: const Text('Домашние задания', style: TextStyle(fontWeight: FontWeight.w800)),
             actions: [
               IconButton(
                 tooltip: state.showDone ? 'Скрыть сделанные' : 'Показать сделанные',
@@ -222,20 +222,13 @@ class _HomeworkCard extends StatelessWidget {
           ? scheme.primaryContainer.withValues(alpha: 0.45)
           : item.isDone
               ? scheme.surfaceContainerLowest
-              : scheme.surfaceContainerLow,
+              : Color.alphaBlend(accent.withValues(alpha: .07), scheme.surface),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: highlighted
-              ? scheme.primary
-              : item.isDone
-                  ? scheme.outlineVariant
-                  : accent.withValues(alpha: 0.45),
-          width: highlighted ? 1.6 : 1,
-        ),
+        borderRadius: BorderRadius.circular(22),
+        side: highlighted ? BorderSide(color: scheme.primary, width: 1.6) : BorderSide.none,
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(22),
         onTap: () => _edit(context),
         onLongPress: () => _confirmDelete(context),
         child: Padding(

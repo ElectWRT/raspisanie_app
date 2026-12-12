@@ -30,7 +30,7 @@ class _SubstitutionsPageState extends State<SubstitutionsPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Замены'),
+        title: const Text('Замены', style: TextStyle(fontWeight: FontWeight.w800)),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(48),
           child: Row(
@@ -42,7 +42,7 @@ class _SubstitutionsPageState extends State<SubstitutionsPage> {
                   () => _date = _date.subtract(const Duration(days: 1)),
                 ),
               ),
-              Text(WeekUtils.formatFullDate(_date)),
+              Flexible(child: Text(WeekUtils.formatFullDate(_date), textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis)),
               IconButton(
                 icon: const Icon(Icons.chevron_right),
                 onPressed: () => setState(
@@ -213,9 +213,8 @@ class _ChangeRow extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: accent.withValues(alpha: 0.3)),
+        color: Color.alphaBlend(accent.withValues(alpha: .09), scheme.surface),
+        borderRadius: BorderRadius.circular(22),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -318,9 +317,8 @@ class _SubstitutionRow extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: accent.withValues(alpha: 0.3)),
+        color: Color.alphaBlend(accent.withValues(alpha: .09), scheme.surface),
+        borderRadius: BorderRadius.circular(22),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

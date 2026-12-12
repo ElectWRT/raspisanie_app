@@ -4,7 +4,7 @@ class AppInfo {
 
   /// Должна совпадать с `version:` в pubspec.yaml.
   /// За этим следит тест `test/app_info_test.dart`.
-  static const version = '1.10.0';
+  static const version = '2.0.0-alpha.1';
 
   static const repositoryUrl = 'https://github.com/ElectWRT/raspisanie_app';
 

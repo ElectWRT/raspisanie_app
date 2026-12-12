@@ -107,7 +107,8 @@ class DaySchedule extends Equatable {
   int get substitutionCount => slots.where((s) => s.isSubstitution).length;
 
   @override
-  List<Object?> get props => [date, groupName, weekType, slots, hasSubstitutions];
+  List<Object?> get props =>
+      [date, groupName, weekType, slots, hasSubstitutions];
 }
 
 /// Время начала и конца пары.
@@ -140,8 +141,39 @@ class BellTime extends Equatable {
     if (parts.length != 2) return null;
     final hour = int.tryParse(parts[0]);
     final minute = int.tryParse(parts[1]);
-    if (hour == null || minute == null) return null;
+    if (hour == null ||
+        hour < 0 ||
+        hour > 23 ||
+        minute == null ||
+        minute < 0 ||
+        minute > 59) {
+      return null;
+    }
     return DateTime(day.year, day.month, day.day, hour, minute);
+  }
+
+  /// До начала прогресс отсутствует, после конца отсчёт больше не нужен.
+  ({int minutes, double? progress})? countdown(DateTime now, DateTime day) {
+    final from = _moment(day, start);
+    final to = _moment(day, end);
+    if (from == null ||
+        to == null ||
+        !from.isBefore(to) ||
+        now.year != day.year ||
+        now.month != day.month ||
+        now.day != day.day ||
+        !now.isBefore(to)) {
+      return null;
+    }
+    final started = !now.isBefore(from);
+    final left = (started ? to : from).difference(now);
+    return (
+      minutes: (left.inMicroseconds / Duration.microsecondsPerMinute).ceil(),
+      progress: started
+          ? now.difference(from).inMicroseconds /
+              to.difference(from).inMicroseconds
+          : null,
+    );
   }
 
   /// Идёт ли пара прямо сейчас. [day] — день, к которому относится пара.
@@ -155,7 +187,7 @@ class BellTime extends Equatable {
   /// Пара уже закончилась.
   bool isPast(DateTime now, DateTime day) {
     final to = _moment(day, end);
-    return to != null && now.isAfter(to);
+    return to != null && !now.isBefore(to);
   }
 
   @override

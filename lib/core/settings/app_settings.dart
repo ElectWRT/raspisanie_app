@@ -66,7 +66,7 @@ class AppSettings extends ChangeNotifier {
       };
 
   /// Идентификатор акцентного цвета из [AppAccents].
-  String get accentId => _prefs.getString(_kAccent) ?? 'blue';
+  String get accentId => _prefs.getString(_kAccent) ?? 'indigo';
 
   /// Брать цвета из обоев системы (Android 12+).
   bool get useDynamicColor => _prefs.getBool(_kDynamicColor) ?? false;
