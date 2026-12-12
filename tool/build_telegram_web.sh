@@ -83,4 +83,4 @@ fetch_verified \
 
 # Flutter's default web compiler is dart2js; leave --wasm disabled for the
 # worker-backed Drift adapter and Telegram Mini App browser compatibility.
-flutter build web --no-web-resources-cdn
+flutter build web --no-web-resources-cdn --dart-define="VERIFY_BOT=${VERIFY_BOT:-false}"

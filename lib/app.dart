@@ -25,6 +25,7 @@ import 'features/settings/domain/thanks_prompt.dart';
 import 'features/settings/presentation/widgets/thanks_dialog.dart';
 import 'features/substitutions/domain/repositories/substitutions_repository.dart';
 import 'features/substitutions/presentation/bloc/substitutions_cubit.dart';
+import 'features/verification/verification_page.dart';
 
 class RaspisanieApp extends StatefulWidget {
   const RaspisanieApp({super.key});
@@ -51,6 +52,7 @@ class _RaspisanieAppState extends State<RaspisanieApp>
     final notifications = getIt<NotificationService>();
     _tapSubscription = notifications.onNotificationTap.listen(_handlePayload);
     if (kIsWeb) {
+      if (verificationEnabled) unawaited(countOpening());
       _foregroundSubscription =
           notifications.onForegroundNotification.listen(_showReminder);
     }

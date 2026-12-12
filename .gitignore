@@ -34,6 +34,9 @@ migrate_working_dir/
 /coverage/
 /web/sqlite3.wasm
 /web/drift_worker.js
+/server/__pycache__/
+/server/*.db*
+/server/.env*
 
 # Symbolication related
 app.*.symbols

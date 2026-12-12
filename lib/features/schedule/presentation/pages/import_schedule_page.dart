@@ -12,19 +12,22 @@ import '../bloc/import_cubit.dart';
 import 'schedule_format_page.dart';
 
 class ImportSchedulePage extends StatelessWidget {
-  const ImportSchedulePage({super.key});
+  const ImportSchedulePage({super.key, this.initialMarkdown = ''});
+
+  final String initialMarkdown;
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
       create: (_) => ImportCubit(getIt<ScheduleRepository>()),
-      child: const _ImportView(),
+      child: _ImportView(initialMarkdown),
     );
   }
 }
 
 class _ImportView extends StatefulWidget {
-  const _ImportView();
+  const _ImportView(this.initialMarkdown);
+  final String initialMarkdown;
 
   @override
   State<_ImportView> createState() => _ImportViewState();
@@ -32,6 +35,17 @@ class _ImportView extends StatefulWidget {
 
 class _ImportViewState extends State<_ImportView> {
   final _controller = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialMarkdown.isNotEmpty) {
+      _controller.text = widget.initialMarkdown;
+      context.read<ImportCubit>()
+        ..setMarkdown(_controller.text)
+        ..check();
+    }
+  }
 
   @override
   void dispose() {

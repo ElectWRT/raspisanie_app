@@ -19,6 +19,7 @@ import '../../schedule/presentation/pages/schedule_format_page.dart';
 import '../../substitutions/domain/repositories/substitutions_repository.dart';
 import '../../substitutions/presentation/bloc/substitutions_cubit.dart';
 import '../../substitutions/presentation/pages/parse_diagnostics_page.dart';
+import '../../verification/verification_page.dart';
 import 'about_page.dart';
 import 'backup_page.dart';
 import 'widgets/settings_widgets.dart';
@@ -60,6 +61,16 @@ class _SettingsPageState extends State<SettingsPage> {
       body: ListView(
         padding: const EdgeInsets.only(bottom: 32),
         children: [
+          if (verificationEnabled)
+            ListTile(
+              leading: const Icon(Icons.verified_user_outlined),
+              title: const Text('Верификация'),
+              subtitle: const Text('Доступ к расписанию группы и роль старосты'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => const VerificationPage(),
+              )),
+            ),
           ..._scheduleSection(),
           ..._notificationsSection(),
           ..._attendanceSection(),
